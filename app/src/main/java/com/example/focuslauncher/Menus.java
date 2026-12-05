@@ -27,17 +27,29 @@ final class Menus {
     static final class Item {
         final String glyph;
         final String label;
+        final String detail;
         final Runnable action;
 
-        Item(String glyph, String label, Runnable action) {
+        Item(String glyph, String label, String detail, Runnable action) {
             this.glyph = glyph;
             this.label = label;
+            this.detail = detail;
             this.action = action;
         }
+
+        boolean isHeader() { return action == null; }
     }
 
     static Item item(String glyph, String label, Runnable action) {
-        return new Item(glyph, label, action);
+        return new Item(glyph, label, null, action);
+    }
+
+    static Item item(String glyph, String label, String detail, Runnable action) {
+        return new Item(glyph, label, detail, action);
+    }
+
+    static Item header(String label) {
+        return new Item(null, label, null, null);
     }
 
     static void show(Activity activity, String title, String subtitle, List<Item> items) {
@@ -68,7 +80,8 @@ final class Menus {
         }
 
         for (Item item : items) {
-            root.addView(row(activity, dialog, item));
+            if (item.isHeader()) root.addView(sectionHeader(activity, item.label));
+            else root.addView(row(activity, dialog, item));
         }
 
         TextView cancel = new TextView(activity);
@@ -107,6 +120,17 @@ final class Menus {
         }
     }
 
+    private static View sectionHeader(Activity activity, String title) {
+        TextView header = new TextView(activity);
+        header.setText(title.toUpperCase());
+        header.setTextColor(activity.getColor(R.color.text_dim));
+        header.setTextSize(12f);
+        header.setLetterSpacing(0.08f);
+        header.setTypeface(header.getTypeface(), Typeface.BOLD);
+        header.setPadding(Ui.dp(activity, 18), Ui.dp(activity, 18), Ui.dp(activity, 16), Ui.dp(activity, 6));
+        return header;
+    }
+
     private static View row(Activity activity, Dialog dialog, Item item) {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -114,24 +138,42 @@ final class Menus {
         row.setBackgroundResource(R.drawable.menu_row_bg);
         row.setClickable(true);
         row.setFocusable(true);
-        row.setPadding(Ui.dp(activity, 16), Ui.dp(activity, 14), Ui.dp(activity, 16), Ui.dp(activity, 14));
+        row.setPadding(Ui.dp(activity, 12), Ui.dp(activity, 10), Ui.dp(activity, 16), Ui.dp(activity, 10));
 
         TextView glyph = new TextView(activity);
         glyph.setText(item.glyph);
-        glyph.setTextColor(activity.getColor(R.color.text_dim));
-        glyph.setTextSize(18f);
+        glyph.setTextColor(activity.getColor(R.color.text));
+        glyph.setTextSize(16f);
         glyph.setGravity(Gravity.CENTER);
-        row.addView(glyph, new LinearLayout.LayoutParams(Ui.dp(activity, 34), Ui.dp(activity, 24)));
+        glyph.setBackgroundResource(R.drawable.menu_glyph_bg);
+        LinearLayout.LayoutParams glyphParams = new LinearLayout.LayoutParams(
+                Ui.dp(activity, 36), Ui.dp(activity, 36));
+        glyphParams.rightMargin = Ui.dp(activity, 14);
+        row.addView(glyph, glyphParams);
+
+        LinearLayout text = new LinearLayout(activity);
+        text.setOrientation(LinearLayout.VERTICAL);
 
         TextView label = new TextView(activity);
         label.setText(item.label);
         label.setTextColor(activity.getColor(R.color.text));
         label.setTextSize(17f);
-        row.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        text.addView(label);
+
+        if (item.detail != null && !item.detail.isEmpty()) {
+            TextView detail = new TextView(activity);
+            detail.setText(item.detail);
+            detail.setTextColor(activity.getColor(R.color.text_dim));
+            detail.setTextSize(12f);
+            detail.setPadding(0, Ui.dp(activity, 2), 0, 0);
+            text.addView(detail);
+        }
+
+        row.addView(text, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         row.setOnClickListener(v -> {
             dialog.dismiss();
-            item.action.run();
+            if (item.action != null) item.action.run();
         });
         return row;
     }

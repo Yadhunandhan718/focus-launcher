@@ -2,11 +2,8 @@ package com.example.focuslauncher;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.admin.DevicePolicyManager;
 import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
-import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.ColorFilter;
@@ -19,12 +16,12 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
 import android.util.TypedValue;
-import android.view.GestureDetector;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -48,18 +45,11 @@ public class HomeActivity extends Activity {
     private float swipeStartX, swipeStartY;
     private boolean swiping;
     private boolean swipingUp;
-    private GestureDetector gestureDetector;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = new Prefs(this);
         touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
-        gestureDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
-            @Override public boolean onDoubleTap(MotionEvent e) {
-                if (prefs.isDoubleTapLock()) { lockScreen(); return true; }
-                return false;
-            }
-        });
         if (!prefs.isSetupComplete()) showWelcome();
         else showHome();
         AppRepository.refreshInBackground(this, null);
@@ -202,11 +192,26 @@ public class HomeActivity extends Activity {
     }
 
     private void previousPage() {
-        if (currentPage > 0) { currentPage--; render(); }
+        if (currentPage > 0) changePage(currentPage - 1, -1);
     }
 
     private void nextPage() {
-        if (currentPage < prefs.getPageCount() - 1) { currentPage++; render(); }
+        if (currentPage < prefs.getPageCount() - 1) changePage(currentPage + 1, 1);
+    }
+
+    /** Slides the new page in from the swiped direction instead of snapping instantly. */
+    private void changePage(int page, int direction) {
+        if (grid == null || page == currentPage) return;
+        currentPage = page;
+        float distance = Math.max(1, grid.getWidth()) * 0.35f;
+        grid.animate().cancel();
+        grid.setTranslationX(direction * distance);
+        grid.setAlpha(0f);
+        render();
+        grid.animate().translationX(0f).alpha(1f)
+                .setDuration(240)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
     }
 
     /**
@@ -215,7 +220,6 @@ public class HomeActivity extends Activity {
      * recognised the pending tap is cancelled so it cannot launch an app too.
      */
     @Override public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (gestureDetector != null && grid != null) gestureDetector.onTouchEvent(ev);
         if (grid != null) {
             switch (ev.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
@@ -354,32 +358,37 @@ public class HomeActivity extends Activity {
 
     private void showSettings() {
         List<Menus.Item> items = new ArrayList<>();
-        items.add(Menus.item("+", "Add a new page", this::addPage));
-        items.add(Menus.item("⌗", "Manage permitted apps", () -> {
+
+        items.add(Menus.header("Home screen"));
+        items.add(Menus.item("+", "Add a new page",
+                "Create another page for a different set of apps", this::addPage));
+        items.add(Menus.item("⌗", "Manage permitted apps",
+                "Choose which apps Focus is allowed to show", () -> {
             Intent i = new Intent(this, AppPickerActivity.class);
             i.putExtra(AppPickerActivity.EXTRA_SETUP, true);
             startActivity(i);
         }));
-        items.add(Menus.item("◐", "Grayscale icons: " + (prefs.isGrayscale() ? "ON" : "OFF"), () -> {
+
+        items.add(Menus.header("Appearance"));
+        items.add(Menus.item("◐", "Grayscale icons", prefs.isGrayscale() ? "On" : "Off", () -> {
             prefs.setGrayscale(!prefs.isGrayscale());
             render();
         }));
-        items.add(Menus.item("◷", "Show clock: " + (prefs.isShowClock() ? "ON" : "OFF"), () -> {
+        items.add(Menus.item("◷", "Show clock", prefs.isShowClock() ? "On" : "Off", () -> {
             prefs.setShowClock(!prefs.isShowClock());
             applyDisplayPreferences();
         }));
-        items.add(Menus.item("▤", "Show date: " + (prefs.isShowDate() ? "ON" : "OFF"), () -> {
+        items.add(Menus.item("▤", "Show date", prefs.isShowDate() ? "On" : "Off", () -> {
             prefs.setShowDate(!prefs.isShowDate());
             applyDisplayPreferences();
         }));
-        items.add(Menus.item("◔", "24-hour clock: " + (prefs.is24Hour() ? "ON" : "OFF"), () -> {
+        items.add(Menus.item("◔", "24-hour clock", prefs.is24Hour() ? "On" : "Off", () -> {
             prefs.set24Hour(!prefs.is24Hour());
             applyDisplayPreferences();
         }));
-        items.add(Menus.item("⏻", "Double-tap to lock: " + (prefs.isDoubleTapLock() ? "ON" : "OFF"), () -> {
-            prefs.setDoubleTapLock(!prefs.isDoubleTapLock());
-        }));
-        items.add(Menus.item("◷", "Games & social timer: " + (prefs.isTimerEnabled() ? "ON" : "OFF"), () -> {
+
+        items.add(Menus.header("Focus timer"));
+        items.add(Menus.item("◷", "Games & social timer", prefs.isTimerEnabled() ? "On" : "Off", () -> {
             boolean enable = !prefs.isTimerEnabled();
             prefs.setTimerEnabled(enable);
             if (enable) {
@@ -393,12 +402,19 @@ public class HomeActivity extends Activity {
             }
             UsageTimerService.sync(this, prefs);
         }));
-        items.add(Menus.item("⏱", "Daily limit: " + UsageTimer.formatDuration(prefs.getTimerLimitMinutes() * 60_000L),
+        items.add(Menus.item("⏱", "Daily limit",
+                UsageTimer.formatDuration(prefs.getTimerLimitMinutes() * 60_000L) + " per day",
                 this::showLimitDialog));
-        items.add(Menus.item("◫", "Usage access: " + (UsageTimer.hasUsageAccess(this) ? "Granted" : "Needed"),
+        items.add(Menus.item("◫", "Usage access",
+                UsageTimer.hasUsageAccess(this) ? "Granted" : "Needed for the timer",
                 this::requestUsageAccess));
-        items.add(Menus.item("⌚", "Android date & time settings", this::openDateTimeSettings));
-        items.add(Menus.item("⌂", "Set Focus as default home app", this::requestHomeRole));
+
+        items.add(Menus.header("System"));
+        items.add(Menus.item("⌚", "Date & time settings",
+                "Open Android's clock settings", this::openDateTimeSettings));
+        items.add(Menus.item("⌂", "Set Focus as default home",
+                "Use Focus when you press the Home button", this::requestHomeRole));
+
         Menus.show(this, "Settings & tweaks", "Focus", items);
     }
 
@@ -470,38 +486,16 @@ public class HomeActivity extends Activity {
         openHomeSettings();
     }
 
-    private void lockScreen() {
-        DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
-        ComponentName admin = new ComponentName(this, FocusDeviceAdminReceiver.class);
-        if (dpm != null && dpm.isAdminActive(admin)) {
-            dpm.lockNow();
-            return;
-        }
-        try {
-            Intent intent = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
-            intent.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin);
-            intent.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                    "Allow Focus to turn the screen off when you double-tap the home screen.");
-            startActivity(intent);
-        } catch (Exception e) {
-            Toast.makeText(this, "Couldn't enable screen lock", Toast.LENGTH_SHORT).show();
-        }
-    }
-
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (grid != null && prefs.isSetupComplete()) {
-            currentPage = 0;
-            render();
+            if (currentPage != 0) changePage(0, -1); else render();
         }
     }
 
     @Override public void onBackPressed() {
         if (grid != null) {
-            if (currentPage > 0) {
-                currentPage = 0;
-                render();
-            }
+            if (currentPage > 0) changePage(0, -1);
             return;
         }
         super.onBackPressed();

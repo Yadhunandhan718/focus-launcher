@@ -5,9 +5,10 @@ import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
+import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.CheckedTextView;
 import android.widget.EditText;
@@ -31,10 +32,71 @@ public class AppPickerActivity extends Activity {
     private boolean setup;
     private Prefs prefs;
     private List<AppInfo> allApps;
-    private ArrayAdapter<AppInfo> adapter;
+    private PickerAdapter adapter;
     private final Set<String> selected = new HashSet<>();
     private ListView list;
     private String currentQuery = "";
+
+    /** One list row: either a section label or a real app. */
+    private static final class Row {
+        final String header;
+        final AppInfo app;
+
+        private Row(String header, AppInfo app) {
+            this.header = header;
+            this.app = app;
+        }
+
+        static Row header(String title) { return new Row(title, null); }
+        static Row app(AppInfo app) { return new Row(null, app); }
+        boolean isHeader() { return header != null; }
+    }
+
+    /** Renders section headers and app rows so "recent" and "all apps" read as distinct groups. */
+    private final class PickerAdapter extends BaseAdapter {
+        private final List<Row> rows = new ArrayList<>();
+        private final LayoutInflater inflater = getLayoutInflater();
+
+        void setRows(List<Row> newRows) {
+            rows.clear();
+            rows.addAll(newRows);
+            notifyDataSetChanged();
+        }
+
+        @Override public int getCount() { return rows.size(); }
+        @Override public Row getItem(int position) { return rows.get(position); }
+        @Override public long getItemId(int position) { return position; }
+        @Override public int getViewTypeCount() { return 2; }
+        @Override public int getItemViewType(int position) { return getItem(position).isHeader() ? 0 : 1; }
+        @Override public boolean areAllItemsEnabled() { return false; }
+        @Override public boolean isEnabled(int position) { return !getItem(position).isHeader(); }
+
+        @Override public View getView(int position, View convertView, ViewGroup parent) {
+            Row row = getItem(position);
+            if (row.isHeader()) {
+                TextView header = convertView instanceof TextView
+                        ? (TextView) convertView
+                        : (TextView) inflater.inflate(R.layout.item_section_header, parent, false);
+                header.setText(row.header);
+                return header;
+            }
+
+            CheckedTextView view = convertView instanceof CheckedTextView
+                    ? (CheckedTextView) convertView
+                    : (CheckedTextView) inflater.inflate(R.layout.item_app_row, parent, false);
+            AppInfo app = row.app;
+            view.setText(app.label);
+            Drawable icon = AppRepository.loadIcon(AppPickerActivity.this, app.packageName);
+            int size = Ui.dp(AppPickerActivity.this, 34);
+            if (icon != null) {
+                icon = icon.getConstantState() != null
+                        ? icon.getConstantState().newDrawable().mutate() : icon;
+                icon.setBounds(0, 0, size, size);
+            }
+            view.setCompoundDrawables(icon, null, null, null);
+            return view;
+        }
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state); setContentView(R.layout.activity_picker);
@@ -61,27 +123,11 @@ public class AppPickerActivity extends Activity {
         if (setup) { if (prefs.isSetupComplete()) selected.addAll(prefs.getAllowedApps()); }
         else allApps = allowedOnly(allApps);
 
-        adapter = new ArrayAdapter<AppInfo>(this, R.layout.item_app_row, R.id.rowText, new ArrayList<>(allApps)) {
-            @Override public View getView(int position, View convertView, ViewGroup parent) {
-                CheckedTextView view = (CheckedTextView) super.getView(position, convertView, parent);
-                AppInfo app = getItem(position);
-                if (app != null) {
-                    Drawable icon = AppRepository.loadIcon(AppPickerActivity.this, app.packageName);
-                    int size = Ui.dp(AppPickerActivity.this, 34);
-                    if (icon != null) {
-                        icon = icon.getConstantState() != null
-                                ? icon.getConstantState().newDrawable().mutate() : icon;
-                        icon.setBounds(0, 0, size, size);
-                    }
-                    view.setCompoundDrawables(icon, null, null, null);
-                }
-                return view;
-            }
-        };
-        list = findViewById(R.id.appList); list.setAdapter(adapter);
+        adapter = new PickerAdapter();
+        list = findViewById(R.id.appList);
+        list.setAdapter(adapter);
         if (setup) {
             list.setChoiceMode(ListView.CHOICE_MODE_MULTIPLE);
-            for (int i = 0; i < allApps.size(); i++) list.setItemChecked(i, selected.contains(allApps.get(i).packageName));
             Button done = findViewById(R.id.pickerDone);
             done.setVisibility(View.VISIBLE);
             done.setText(prefs.isSetupComplete() ? "Save app list" : "Confirm my app list");
@@ -106,14 +152,20 @@ public class AppPickerActivity extends Activity {
                     finish();
                 }
             });
-            list.setOnItemClickListener((parent, view, position, id) -> toggle(adapter.getItem(position), position));
+            list.setOnItemClickListener((parent, view, position, id) -> {
+                Row row = adapter.getItem(position);
+                if (!row.isHeader()) toggle(row.app, position);
+            });
         } else {
-            list.setOnItemClickListener((parent, view, position, id) -> choose(adapter.getItem(position)));
+            list.setOnItemClickListener((parent, view, position, id) -> {
+                Row row = adapter.getItem(position);
+                if (!row.isHeader()) choose(row.app);
+            });
         }
         list.setOnItemLongClickListener((parent, view, position, id) -> {
-            AppInfo app = adapter.getItem(position);
-            if (app == null) return false;
-            Menus.showAppMenu(this, prefs, app.packageName, this::refreshAfterAppChange, null, null, !setup);
+            Row row = adapter.getItem(position);
+            if (row == null || row.isHeader()) return false;
+            Menus.showAppMenu(this, prefs, row.app.packageName, this::refreshAfterAppChange, null, null, !setup);
             return true;
         });
         EditText search = findViewById(R.id.search);
@@ -121,8 +173,17 @@ public class AppPickerActivity extends Activity {
             public void beforeTextChanged(CharSequence s,int st,int c,int a){} public void onTextChanged(CharSequence s,int st,int before,int count){}
             public void afterTextChanged(Editable s) { filter(s.toString()); }
         });
-        search.setOnEditorActionListener((v, actionId, event) -> { if (!setup && adapter.getCount() > 0) choose(adapter.getItem(0)); return true; });
+        search.setOnEditorActionListener((v, actionId, event) -> {
+            if (!setup) {
+                for (int i = 0; i < adapter.getCount(); i++) {
+                    Row row = adapter.getItem(i);
+                    if (!row.isHeader()) { choose(row.app); break; }
+                }
+            }
+            return true;
+        });
 
+        filter("");
         AppRepository.refreshInBackground(this, this::refreshAfterAppChange);
     }
 
@@ -144,11 +205,7 @@ public class AppPickerActivity extends Activity {
             allApps = allowedOnly(full);
         }
         filter(currentQuery);
-        if (setup) {
-            for (int i = 0; i < adapter.getCount(); i++) {
-                list.setItemChecked(i, selected.contains(adapter.getItem(i).packageName));
-            }
-        }
+        if (setup) checkSelectedRows();
     }
 
     private void toggle(AppInfo app, int position) {
@@ -162,12 +219,51 @@ public class AppPickerActivity extends Activity {
         String q = query.trim().toLowerCase(Locale.getDefault());
         List<AppInfo> matches = new ArrayList<>();
         for (AppInfo app : allApps) if (q.isEmpty() || app.searchLabel.contains(q)) matches.add(app);
-        Collections.sort(matches, (a, b) -> {
-            int byUse = Integer.compare(prefs.getUsage(b.packageName), prefs.getUsage(a.packageName));
-            return byUse != 0 ? byUse : a.label.compareToIgnoreCase(b.label);
-        });
-        adapter.clear(); adapter.addAll(matches);
-        if (setup) for (int i = 0; i < matches.size(); i++) list.setItemChecked(i, selected.contains(matches.get(i).packageName));
+
+        List<Row> rows = new ArrayList<>();
+        if (setup) {
+            Collections.sort(matches, (a, b) -> a.label.compareToIgnoreCase(b.label));
+            for (AppInfo app : matches) rows.add(Row.app(app));
+        } else {
+            Collections.sort(matches, (a, b) -> {
+                int byUse = Integer.compare(prefs.getUsage(b.packageName), prefs.getUsage(a.packageName));
+                return byUse != 0 ? byUse : a.label.compareToIgnoreCase(b.label);
+            });
+
+            List<AppInfo> recent = new ArrayList<>();
+            for (AppInfo app : matches) {
+                if (prefs.getUsage(app.packageName) > 0) recent.add(app);
+            }
+            int recentLimit = 5;
+            if (recent.size() > recentLimit) recent = new ArrayList<>(recent.subList(0, recentLimit));
+
+            Set<String> recentPackages = new HashSet<>();
+            for (AppInfo app : recent) recentPackages.add(app.packageName);
+            List<AppInfo> rest = new ArrayList<>();
+            for (AppInfo app : matches) {
+                if (!recentPackages.contains(app.packageName)) rest.add(app);
+            }
+            Collections.sort(rest, (a, b) -> a.label.compareToIgnoreCase(b.label));
+
+            if (!recent.isEmpty()) {
+                rows.add(Row.header("Recently searched"));
+                for (AppInfo app : recent) rows.add(Row.app(app));
+            }
+            if (!rest.isEmpty()) {
+                rows.add(Row.header("All apps"));
+                for (AppInfo app : rest) rows.add(Row.app(app));
+            }
+        }
+
+        adapter.setRows(rows);
+        if (setup) checkSelectedRows();
+    }
+
+    private void checkSelectedRows() {
+        for (int i = 0; i < adapter.getCount(); i++) {
+            Row row = adapter.getItem(i);
+            if (!row.isHeader()) list.setItemChecked(i, selected.contains(row.app.packageName));
+        }
     }
 
     private void choose(AppInfo app) {

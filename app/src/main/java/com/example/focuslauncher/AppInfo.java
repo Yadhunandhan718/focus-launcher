@@ -14,7 +14,6 @@ final class AppInfo {
         this.searchLabel = label.toLowerCase(Locale.getDefault());
     }
 
-    /** ArrayAdapter shows toString(), so the list rows display the label. */
     @Override
     public String toString() {
         return label;

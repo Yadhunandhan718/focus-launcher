@@ -17,7 +17,6 @@ final class Prefs {
     private static final String KEY_SHOW_DATE = "show_date";
     private static final String KEY_SHOW_CLOCK = "show_clock";
     private static final String KEY_24_HOUR = "24_hour";
-    private static final String KEY_DOUBLE_TAP_LOCK = "double_tap_lock";
     private static final String KEY_TIMER_ENABLED = "timer_enabled";
     private static final String KEY_TIMER_LIMIT_MIN = "timer_limit_min";
     private static final String KEY_ASKED_HOME = "asked_home";
@@ -106,8 +105,6 @@ final class Prefs {
     boolean is24Hour() { return sp.getBoolean(KEY_24_HOUR, false); }
     void set24Hour(boolean enabled) { sp.edit().putBoolean(KEY_24_HOUR, enabled).apply(); }
     void setGrayscale(boolean on) { sp.edit().putBoolean(KEY_GRAYSCALE, on).apply(); }
-    boolean isDoubleTapLock() { return sp.getBoolean(KEY_DOUBLE_TAP_LOCK, true); }
-    void setDoubleTapLock(boolean on) { sp.edit().putBoolean(KEY_DOUBLE_TAP_LOCK, on).apply(); }
     boolean isTimerEnabled() { return sp.getBoolean(KEY_TIMER_ENABLED, false); }
     void setTimerEnabled(boolean on) { sp.edit().putBoolean(KEY_TIMER_ENABLED, on).apply(); }
     int getTimerLimitMinutes() { return Math.max(10, sp.getInt(KEY_TIMER_LIMIT_MIN, 120)); }
