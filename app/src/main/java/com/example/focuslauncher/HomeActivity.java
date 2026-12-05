@@ -4,8 +4,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.role.RoleManager;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.ColorFilter;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
@@ -45,6 +47,14 @@ public class HomeActivity extends Activity {
     private float swipeStartX, swipeStartY;
     private boolean swiping;
     private boolean swipingUp;
+
+    @Override protected void attachBaseContext(Context base) {
+        Prefs basePrefs = new Prefs(base);
+        Configuration config = new Configuration(base.getResources().getConfiguration());
+        int night = basePrefs.isDarkMode() ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
+        config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | night;
+        super.attachBaseContext(base.createConfigurationContext(config));
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -132,26 +142,27 @@ public class HomeActivity extends Activity {
         }
         TextView name = findViewById(R.id.pageName);
         name.setText(prefs.getPageName(currentPage) + "  •  " + (currentPage + 1) + "/" + prefs.getPageCount());
-        renderFrequent();
+        renderRecent();
     }
 
-    /** Quick-launch row for the apps launched most often from Focus. */
-    private void renderFrequent() {
+    /** Quick-launch row for the apps used most recently, including backgrounded ones. */
+    private void renderRecent() {
         LinearLayout row = findViewById(R.id.frequentRow);
         if (row == null) return;
         row.removeAllViews();
-        List<String> frequent = new ArrayList<>();
-        for (String pkg : prefs.getFrequentApps(4)) {
-            if (prefs.isAllowed(pkg) && AppRepository.loadIcon(this, pkg) != null) frequent.add(pkg);
-        }
-        if (frequent.isEmpty()) {
+        List<String> recent = new ArrayList<>();
+        List<String> candidates = new ArrayList<>(AppRepository.recentlyUsedApps(this));
+        candidates.addAll(prefs.getRecentApps(12));
+        collectAllowed(candidates, recent);
+        if (recent.isEmpty()) collectAllowed(prefs.getFrequentApps(12), recent);
+        if (recent.isEmpty()) {
             row.setVisibility(View.GONE);
             return;
         }
         row.setVisibility(View.VISIBLE);
         LayoutInflater inflater = getLayoutInflater();
         int margin = Ui.dp(this, 4);
-        for (final String pkg : frequent) {
+        for (final String pkg : recent) {
             View chip = inflater.inflate(R.layout.item_frequent, row, false);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 72), 1f);
             lp.setMargins(margin, 0, margin, 0);
@@ -166,6 +177,14 @@ public class HomeActivity extends Activity {
                 Menus.showAppMenu(this, prefs, pkg, this::render, null, null);
                 return true;
             });
+        }
+    }
+
+    private void collectAllowed(List<String> candidates, List<String> out) {
+        for (String pkg : candidates) {
+            if (out.size() >= 4) return;
+            if (pkg.equals(getPackageName()) || out.contains(pkg)) continue;
+            if (prefs.isAllowed(pkg) && AppRepository.loadIcon(this, pkg) != null) out.add(pkg);
         }
     }
 
@@ -370,6 +389,10 @@ public class HomeActivity extends Activity {
         }));
 
         items.add(Menus.header("Appearance"));
+        items.add(Menus.item("◑", "Dark mode", prefs.isDarkMode() ? "On" : "Off", () -> {
+            prefs.setDarkMode(!prefs.isDarkMode());
+            recreate();
+        }));
         items.add(Menus.item("◐", "Grayscale icons", prefs.isGrayscale() ? "On" : "Off", () -> {
             prefs.setGrayscale(!prefs.isGrayscale());
             render();

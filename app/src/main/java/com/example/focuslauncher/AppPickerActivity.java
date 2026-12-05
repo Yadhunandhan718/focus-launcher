@@ -1,6 +1,8 @@
 package com.example.focuslauncher;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.Editable;
@@ -36,6 +38,14 @@ public class AppPickerActivity extends Activity {
     private final Set<String> selected = new HashSet<>();
     private ListView list;
     private String currentQuery = "";
+
+    @Override protected void attachBaseContext(Context base) {
+        Prefs basePrefs = new Prefs(base);
+        Configuration config = new Configuration(base.getResources().getConfiguration());
+        int night = basePrefs.isDarkMode() ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
+        config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | night;
+        super.attachBaseContext(base.createConfigurationContext(config));
+    }
 
     /** One list row: either a section label or a real app. */
     private static final class Row {

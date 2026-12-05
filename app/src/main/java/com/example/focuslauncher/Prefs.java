@@ -14,6 +14,7 @@ import java.util.Set;
 final class Prefs {
     private static final String FILE = "launcher_prefs";
     private static final String KEY_GRAYSCALE = "grayscale";
+    private static final String KEY_DARK_MODE = "dark_mode";
     private static final String KEY_SHOW_DATE = "show_date";
     private static final String KEY_SHOW_CLOCK = "show_clock";
     private static final String KEY_24_HOUR = "24_hour";
@@ -26,6 +27,7 @@ final class Prefs {
     private static final String KEY_PAGE_NAME = "page_name_";
     private static final String KEY_SLOT = "page_";
     private static final String KEY_USAGE = "usage_";
+    private static final String KEY_LAST_LAUNCH = "last_launch_";
     private final SharedPreferences sp;
 
     Prefs(Context context) { sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE); }
@@ -55,15 +57,32 @@ final class Prefs {
                 if (packageName.equals(sp.getString(slotKey(p, s), null))) e.remove(slotKey(p, s));
             }
         }
-        e.remove(KEY_USAGE + packageName).apply();
+        e.remove(KEY_USAGE + packageName).remove(KEY_LAST_LAUNCH + packageName).apply();
     }
 
     /** How many times an app was launched from Focus. Used to surface favourites. */
     void recordLaunch(String packageName) {
-        sp.edit().putInt(KEY_USAGE + packageName, getUsage(packageName) + 1).apply();
+        sp.edit()
+                .putInt(KEY_USAGE + packageName, getUsage(packageName) + 1)
+                .putLong(KEY_LAST_LAUNCH + packageName, System.currentTimeMillis())
+                .apply();
     }
 
     int getUsage(String packageName) { return sp.getInt(KEY_USAGE + packageName, 0); }
+
+    /** Allowed apps ordered by the last time they were opened from Focus, most recent first. */
+    List<String> getRecentApps(int limit) {
+        Map<String, ?> all = sp.getAll();
+        List<String> packages = new ArrayList<>();
+        for (String key : all.keySet()) {
+            if (key.startsWith(KEY_LAST_LAUNCH)) {
+                packages.add(key.substring(KEY_LAST_LAUNCH.length()));
+            }
+        }
+        Collections.sort(packages, (a, b) -> Long.compare(
+                sp.getLong(KEY_LAST_LAUNCH + b, 0L), sp.getLong(KEY_LAST_LAUNCH + a, 0L)));
+        return packages.size() > limit ? new ArrayList<>(packages.subList(0, limit)) : packages;
+    }
 
     /** Allowed apps ordered by launch count, most used first. */
     List<String> getFrequentApps(int limit) {
@@ -98,6 +117,8 @@ final class Prefs {
     private String slotKey(int page, int slot) { return KEY_SLOT + page + "_slot_" + slot; }
 
     boolean isGrayscale() { return sp.getBoolean(KEY_GRAYSCALE, false); }
+    boolean isDarkMode() { return sp.getBoolean(KEY_DARK_MODE, true); }
+    void setDarkMode(boolean dark) { sp.edit().putBoolean(KEY_DARK_MODE, dark).apply(); }
     boolean isShowDate() { return sp.getBoolean(KEY_SHOW_DATE, true); }
     void setShowDate(boolean show) { sp.edit().putBoolean(KEY_SHOW_DATE, show).apply(); }
     boolean isShowClock() { return sp.getBoolean(KEY_SHOW_CLOCK, true); }

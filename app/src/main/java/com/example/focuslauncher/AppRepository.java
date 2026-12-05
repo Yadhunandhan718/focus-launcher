@@ -1,5 +1,7 @@
 package com.example.focuslauncher;
 
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -81,6 +83,38 @@ final class AppRepository {
         } catch (PackageManager.NameNotFoundException e) {
             return null;
         }
+    }
+
+    /**
+     * Packages the system saw come to the foreground most recently, newest first.
+     * Empty when Usage Access is unavailable, so callers can fall back.
+     */
+    static List<String> recentlyUsedApps(Context context) {
+        UsageStatsManager usm = (UsageStatsManager) context.getSystemService(Context.USAGE_STATS_SERVICE);
+        if (usm == null) return new ArrayList<>();
+
+        long now = System.currentTimeMillis();
+        Map<String, Long> lastUsed = new HashMap<>();
+        try {
+            UsageEvents events = usm.queryEvents(now - 24L * 60 * 60 * 1000, now);
+            if (events != null) {
+                UsageEvents.Event event = new UsageEvents.Event();
+                while (events.hasNextEvent()) {
+                    events.getNextEvent(event);
+                    if (event.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) {
+                        lastUsed.put(event.getPackageName(), event.getTimeStamp());
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            return new ArrayList<>();
+        }
+
+        List<Map.Entry<String, Long>> entries = new ArrayList<>(lastUsed.entrySet());
+        Collections.sort(entries, (a, b) -> Long.compare(b.getValue(), a.getValue()));
+        List<String> packages = new ArrayList<>();
+        for (Map.Entry<String, Long> entry : entries) packages.add(entry.getKey());
+        return packages;
     }
 
     /** Opens an app. Returns false if it has no launch intent (e.g. uninstalled). */
