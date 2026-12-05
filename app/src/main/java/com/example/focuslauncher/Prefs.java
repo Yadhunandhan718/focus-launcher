@@ -4,8 +4,10 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** Persistent launcher configuration: approved apps and independently arranged pages. */
@@ -15,11 +17,16 @@ final class Prefs {
     private static final String KEY_SHOW_DATE = "show_date";
     private static final String KEY_SHOW_CLOCK = "show_clock";
     private static final String KEY_24_HOUR = "24_hour";
+    private static final String KEY_DOUBLE_TAP_LOCK = "double_tap_lock";
+    private static final String KEY_TIMER_ENABLED = "timer_enabled";
+    private static final String KEY_TIMER_LIMIT_MIN = "timer_limit_min";
+    private static final String KEY_ASKED_HOME = "asked_home";
     private static final String KEY_SETUP = "setup_complete";
     private static final String KEY_ALLOWED = "allowed_apps";
     private static final String KEY_PAGE_COUNT = "page_count";
     private static final String KEY_PAGE_NAME = "page_name_";
     private static final String KEY_SLOT = "page_";
+    private static final String KEY_USAGE = "usage_";
     private final SharedPreferences sp;
 
     Prefs(Context context) { sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE); }
@@ -37,6 +44,41 @@ final class Prefs {
         e.apply();
     }
     void setAllowedApps(Set<String> packages) { sp.edit().putStringSet(KEY_ALLOWED, new HashSet<>(packages)).apply(); }
+
+    /** Removes an app from Focus entirely: allowlist, every tile, and its usage history. */
+    void removeAllowedApp(String packageName) {
+        Set<String> allowed = getAllowedApps();
+        allowed.remove(packageName);
+        SharedPreferences.Editor e = sp.edit().putStringSet(KEY_ALLOWED, allowed);
+        int pages = getPageCount();
+        for (int p = 0; p < pages; p++) {
+            for (int s = 0; s < 6; s++) {
+                if (packageName.equals(sp.getString(slotKey(p, s), null))) e.remove(slotKey(p, s));
+            }
+        }
+        e.remove(KEY_USAGE + packageName).apply();
+    }
+
+    /** How many times an app was launched from Focus. Used to surface favourites. */
+    void recordLaunch(String packageName) {
+        sp.edit().putInt(KEY_USAGE + packageName, getUsage(packageName) + 1).apply();
+    }
+
+    int getUsage(String packageName) { return sp.getInt(KEY_USAGE + packageName, 0); }
+
+    /** Allowed apps ordered by launch count, most used first. */
+    List<String> getFrequentApps(int limit) {
+        Map<String, ?> all = sp.getAll();
+        List<String> packages = new ArrayList<>();
+        for (String key : all.keySet()) {
+            if (key.startsWith(KEY_USAGE)) {
+                String pkg = key.substring(KEY_USAGE.length());
+                if (getUsage(pkg) > 0) packages.add(pkg);
+            }
+        }
+        Collections.sort(packages, (a, b) -> Integer.compare(getUsage(b), getUsage(a)));
+        return packages.size() > limit ? new ArrayList<>(packages.subList(0, limit)) : packages;
+    }
 
     int getPageCount() { return Math.max(1, sp.getInt(KEY_PAGE_COUNT, 1)); }
     String getPageName(int page) { return sp.getString(KEY_PAGE_NAME + page, page == 0 ? "Home" : "Page " + (page + 1)); }
@@ -64,4 +106,12 @@ final class Prefs {
     boolean is24Hour() { return sp.getBoolean(KEY_24_HOUR, false); }
     void set24Hour(boolean enabled) { sp.edit().putBoolean(KEY_24_HOUR, enabled).apply(); }
     void setGrayscale(boolean on) { sp.edit().putBoolean(KEY_GRAYSCALE, on).apply(); }
+    boolean isDoubleTapLock() { return sp.getBoolean(KEY_DOUBLE_TAP_LOCK, true); }
+    void setDoubleTapLock(boolean on) { sp.edit().putBoolean(KEY_DOUBLE_TAP_LOCK, on).apply(); }
+    boolean isTimerEnabled() { return sp.getBoolean(KEY_TIMER_ENABLED, false); }
+    void setTimerEnabled(boolean on) { sp.edit().putBoolean(KEY_TIMER_ENABLED, on).apply(); }
+    int getTimerLimitMinutes() { return Math.max(10, sp.getInt(KEY_TIMER_LIMIT_MIN, 120)); }
+    void setTimerLimitMinutes(int minutes) { sp.edit().putInt(KEY_TIMER_LIMIT_MIN, Math.max(10, minutes)).apply(); }
+    boolean hasAskedDefaultHome() { return sp.getBoolean(KEY_ASKED_HOME, false); }
+    void setAskedDefaultHome() { sp.edit().putBoolean(KEY_ASKED_HOME, true).apply(); }
 }

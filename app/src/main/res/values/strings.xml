@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Focus</string>
+    <string name="device_admin_description">Lets Focus turn the screen off when you double-tap the home screen.</string>
 </resources>

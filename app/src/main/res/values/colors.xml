@@ -6,6 +6,7 @@
     <color name="ripple">#33FFFFFF</color>
     <color name="text">#FFFFFF</color>
     <color name="text_dim">#8E8E93</color>
+    <color name="accent">#FFFFFF</color>
 
     <color name="ic_bg">#121212</color>
 </resources>

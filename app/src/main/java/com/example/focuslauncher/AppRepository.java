@@ -6,17 +6,40 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** Everything that talks to PackageManager: listing, labelling, icons, launching. */
 final class AppRepository {
     private AppRepository() {}
+
+    private static volatile List<AppInfo> cachedApps;
+    private static final Map<String, Drawable> iconCache = new HashMap<>();
+
+    /** Returns the last loaded app list instantly, or loads it once if there is no cache. */
+    static List<AppInfo> cachedLaunchableApps(Context context) {
+        List<AppInfo> apps = cachedApps;
+        return apps != null ? apps : loadLaunchableApps(context);
+    }
+
+    /** Rebuilds the cache off the main thread, then runs onDone on the UI thread. */
+    static void refreshInBackground(Context context, Runnable onDone) {
+        final Context appContext = context.getApplicationContext();
+        new Thread(() -> {
+            List<AppInfo> apps = loadLaunchableApps(appContext);
+            cachedApps = apps;
+            if (onDone != null) new Handler(Looper.getMainLooper()).post(onDone);
+        }, "focus-app-scan").start();
+    }
 
     /** All apps that have a launcher icon, sorted A-Z, excluding this launcher itself. */
     static List<AppInfo> loadLaunchableApps(Context context) {
@@ -49,8 +72,12 @@ final class AppRepository {
 
     /** App icon for a package, or null if the app is no longer installed. */
     static Drawable loadIcon(Context context, String packageName) {
+        Drawable cached = iconCache.get(packageName);
+        if (cached != null) return cached;
         try {
-            return context.getPackageManager().getApplicationIcon(packageName);
+            Drawable icon = context.getPackageManager().getApplicationIcon(packageName);
+            iconCache.put(packageName, icon);
+            return icon;
         } catch (PackageManager.NameNotFoundException e) {
             return null;
         }

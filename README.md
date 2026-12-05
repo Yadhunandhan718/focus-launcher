@@ -9,11 +9,15 @@ Focus is a minimal Android home-screen launcher built with Java and the Android 
 - First-run welcome screen with Focus branding and the project quote.
 - First-run app selection with an explicit final confirmation. Apps not selected are hidden from Focus.
 - The permitted-app list can be changed later in **Settings & tweaks**.
-- Six home-screen tiles per page (2 columns × 3 rows).
-- Add pages with the `+` control; tap the page title to rename or delete a page.
-- Tap an empty `+` tile to add an app. Long-press an occupied tile to replace or remove it.
-- Search opens a searchable list of permitted apps. Selecting an app launches it.
-- Settings & tweaks: permitted apps, grayscale icons, show/hide clock, show/hide date, 12/24-hour clock display, Android date/time settings, and default-home settings.
+- Six home-screen tiles per page (2 columns × 3 rows), plus a quick row of your most-used apps.
+- Swipe left/right to change pages and swipe up to open app search. The search bar lives on the search screen; the bottom-right gear opens Settings.
+- Add pages from Settings or the page title menu; tap the page title to rename or delete a page.
+- Tap an empty `+` tile to add an app. Long-press an occupied tile or a search result for app info, notification/mute settings, hide from Focus, and uninstall.
+- Fast, cached search with app icons. Commonly used apps float to the top.
+- Double-tap the home screen to turn the screen off (asks for device-admin once). Focus asks to become your default home screen after setup.
+- Games & social media timer: set a combined daily hours limit. Focus tracks usage, shows an ongoing percentage notification, allows a 5% grace period, then blocks tracked apps from launching.
+- Settings & tweaks: permitted apps, pages, grayscale icons, clock/date toggles, 12/24-hour clock, double-tap-to-lock, games & social timer, Android date/time settings, and default-home settings.
+- JetBrains Mono font throughout the launcher.
 
 The date/time screen opens Android's system settings. Android does not allow an ordinary launcher to silently change the device's system clock.
 
@@ -50,6 +54,10 @@ If Git reports a conflict, stop and resolve the conflict before committing. Do n
 |---|---|
 | `HomeActivity.java` | Welcome screen, home screen, pages, tile actions, settings |
 | `AppPickerActivity.java` | First-run app selection, app search, app selection for tiles |
+| `UsageTimer.java` | Detects game/social apps and totals today's foreground time |
+| `UsageTimerService.java` | Ongoing usage notification, threshold alerts, daily timer |
+| `Menus.java` | Custom rounded app/settings menus |
+| `FocusDeviceAdminReceiver.java` | Device-admin policy powering double-tap-to-lock |
 | `AppRepository.java` | Lists, labels, icons and launches installed apps |
 | `Prefs.java` | Saves the allowlist, pages, tiles and display preferences |
 | `Ui.java` | System-bar and keyboard inset handling |

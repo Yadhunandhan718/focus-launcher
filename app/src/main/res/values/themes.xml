@@ -4,5 +4,32 @@
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:alertDialogTheme">@style/Theme.Focus.Dialog</item>
+        <item name="android:textViewStyle">@style/Widget.Focus.TextView</item>
+        <item name="android:buttonStyle">@style/Widget.Focus.Button</item>
+        <item name="android:editTextStyle">@style/Widget.Focus.EditText</item>
+    </style>
+
+    <style name="Theme.Focus.Dialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@drawable/dialog_bg</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text_dim</item>
+        <item name="android:textViewStyle">@style/Widget.Focus.TextView</item>
+        <item name="android:buttonStyle">@style/Widget.Focus.Button</item>
+        <item name="android:editTextStyle">@style/Widget.Focus.EditText</item>
+    </style>
+
+    <style name="Widget.Focus.TextView" parent="@android:style/Widget.TextView">
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
+    </style>
+
+    <style name="Widget.Focus.Button" parent="@android:style/Widget.Material.Button">
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
+    </style>
+
+    <style name="Widget.Focus.EditText" parent="@android:style/Widget.Material.EditText">
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
     </style>
 </resources>
