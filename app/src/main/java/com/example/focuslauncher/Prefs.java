@@ -18,6 +18,7 @@ final class Prefs {
     private static final String KEY_SHOW_DATE = "show_date";
     private static final String KEY_SHOW_CLOCK = "show_clock";
     private static final String KEY_24_HOUR = "24_hour";
+    private static final String KEY_SEARCH_CENTERED = "search_centered";
     private static final String KEY_TIMER_ENABLED = "timer_enabled";
     private static final String KEY_TIMER_LIMIT_MIN = "timer_limit_min";
     private static final String KEY_ASKED_HOME = "asked_home";
@@ -125,6 +126,8 @@ final class Prefs {
     void setShowClock(boolean show) { sp.edit().putBoolean(KEY_SHOW_CLOCK, show).apply(); }
     boolean is24Hour() { return sp.getBoolean(KEY_24_HOUR, false); }
     void set24Hour(boolean enabled) { sp.edit().putBoolean(KEY_24_HOUR, enabled).apply(); }
+    boolean isSearchCentered() { return sp.getBoolean(KEY_SEARCH_CENTERED, true); }
+    void setSearchCentered(boolean centered) { sp.edit().putBoolean(KEY_SEARCH_CENTERED, centered).apply(); }
     void setGrayscale(boolean on) { sp.edit().putBoolean(KEY_GRAYSCALE, on).apply(); }
     boolean isTimerEnabled() { return sp.getBoolean(KEY_TIMER_ENABLED, false); }
     void setTimerEnabled(boolean on) { sp.edit().putBoolean(KEY_TIMER_ENABLED, on).apply(); }

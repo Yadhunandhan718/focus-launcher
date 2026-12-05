@@ -3,7 +3,6 @@
     android:id="@+id/rowText"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:checkMark="?android:attr/listChoiceIndicatorMultiple"
     android:drawablePadding="16dp"
     android:minHeight="64dp"
     android:gravity="center_vertical"

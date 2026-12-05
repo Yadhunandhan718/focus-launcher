@@ -1,6 +1,9 @@
 package com.example.focuslauncher;
 
 import android.content.Context;
+import android.graphics.ColorFilter;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Insets;
 import android.os.Build;
 import android.util.TypedValue;
@@ -10,6 +13,16 @@ import android.view.WindowInsets;
 /** Small UI helpers shared by the activities. */
 final class Ui {
     private Ui() {}
+
+    private static final ColorFilter GRAY_FILTER = makeGrayFilter();
+
+    static ColorFilter grayFilter() { return GRAY_FILTER; }
+
+    private static ColorFilter makeGrayFilter() {
+        ColorMatrix matrix = new ColorMatrix();
+        matrix.setSaturation(0f);
+        return new ColorMatrixColorFilter(matrix);
+    }
 
     /**
      * Keeps content out from under the status bar, navigation bar and cutout.

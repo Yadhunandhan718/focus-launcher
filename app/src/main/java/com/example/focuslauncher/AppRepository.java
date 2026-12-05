@@ -86,6 +86,21 @@ final class AppRepository {
     }
 
     /**
+     * A fresh, unfiltered copy of the cached icon for one view. Views tint their own
+     * drawable, so sharing the cached instance would let a colour filter stick to the
+     * icon and follow it into other screens even after grayscale is turned off.
+     */
+    static Drawable loadIconCopy(Context context, String packageName) {
+        Drawable cached = loadIcon(context, packageName);
+        if (cached == null) return null;
+        Drawable copy = cached.getConstantState() != null
+                ? cached.getConstantState().newDrawable().mutate()
+                : cached.mutate();
+        copy.setColorFilter(null);
+        return copy;
+    }
+
+    /**
      * Packages the system saw come to the foreground most recently, newest first.
      * Empty when Usage Access is unavailable, so callers can fall back.
      */

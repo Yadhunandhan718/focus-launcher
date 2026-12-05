@@ -8,9 +8,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.graphics.ColorFilter;
-import android.graphics.ColorMatrix;
-import android.graphics.ColorMatrixColorFilter;
 import android.graphics.drawable.Drawable;
 import android.Manifest;
 import android.os.Build;
@@ -42,7 +39,6 @@ public class HomeActivity extends Activity {
     private Prefs prefs;
     private LinearLayout grid;
     private int currentPage = 0;
-    private final ColorFilter grayFilter = makeGrayFilter();
     private int touchSlop;
     private float swipeStartX, swipeStartY;
     private boolean swiping;
@@ -117,8 +113,9 @@ public class HomeActivity extends Activity {
         TextClock date = findViewById(R.id.date);
         if (clock != null) {
             clock.setVisibility(prefs.isShowClock() ? View.VISIBLE : View.GONE);
-            clock.setFormat12Hour(prefs.is24Hour() ? "HH:mm" : "h:mm");
-            clock.setFormat24Hour("HH:mm");
+            String format = prefs.is24Hour() ? "HH:mm" : "h:mm";
+            clock.setFormat12Hour(format);
+            clock.setFormat24Hour(format);
         }
         if (date != null) date.setVisibility(prefs.isShowDate() ? View.VISIBLE : View.GONE);
     }
@@ -168,8 +165,8 @@ public class HomeActivity extends Activity {
             lp.setMargins(margin, 0, margin, 0);
             row.addView(chip, lp);
             ImageView icon = chip.findViewById(R.id.frequentIcon);
-            icon.setImageDrawable(AppRepository.loadIcon(this, pkg));
-            icon.setColorFilter(prefs.isGrayscale() ? grayFilter : null);
+            icon.setImageDrawable(AppRepository.loadIconCopy(this, pkg));
+            icon.setColorFilter(prefs.isGrayscale() ? Ui.grayFilter() : null);
             ((TextView) chip.findViewById(R.id.frequentLabel)).setText(AppRepository.labelOf(this, pkg));
             chip.setContentDescription(AppRepository.labelOf(this, pkg));
             chip.setOnClickListener(v -> launchApp(pkg));
@@ -303,7 +300,7 @@ public class HomeActivity extends Activity {
         TextView label = tile.findViewById(R.id.tileLabel);
         String pkg = prefs.getSlot(currentPage, slot);
         if (pkg != null && !prefs.isAllowed(pkg)) { prefs.setSlot(currentPage, slot, null); pkg = null; }
-        Drawable drawable = pkg == null ? null : AppRepository.loadIcon(this, pkg);
+        Drawable drawable = pkg == null ? null : AppRepository.loadIconCopy(this, pkg);
         if (pkg == null || drawable == null) {
             icon.setVisibility(View.GONE);
             label.setText("+");
@@ -315,7 +312,7 @@ public class HomeActivity extends Activity {
         }
         icon.setVisibility(View.VISIBLE);
         icon.setImageDrawable(drawable);
-        icon.setColorFilter(prefs.isGrayscale() ? grayFilter : null);
+        icon.setColorFilter(prefs.isGrayscale() ? Ui.grayFilter() : null);
         label.setText(AppRepository.labelOf(this, pkg));
         tile.setContentDescription(AppRepository.labelOf(this, pkg));
         final String app = pkg;
@@ -408,6 +405,11 @@ public class HomeActivity extends Activity {
         items.add(Menus.item("◔", "24-hour clock", prefs.is24Hour() ? "On" : "Off", () -> {
             prefs.set24Hour(!prefs.is24Hour());
             applyDisplayPreferences();
+        }));
+        items.add(Menus.item("≡", "Search app alignment", prefs.isSearchCentered() ? "Center" : "Left", () -> {
+            prefs.setSearchCentered(!prefs.isSearchCentered());
+            Toast.makeText(this, "Search apps: " + (prefs.isSearchCentered() ? "centered" : "left aligned"),
+                    Toast.LENGTH_SHORT).show();
         }));
 
         items.add(Menus.header("Focus timer"));
@@ -532,11 +534,5 @@ public class HomeActivity extends Activity {
     private void openHomeSettings() {
         try { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); }
         catch (ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
-    }
-
-    private static ColorFilter makeGrayFilter() {
-        ColorMatrix m = new ColorMatrix();
-        m.setSaturation(0f);
-        return new ColorMatrixColorFilter(m);
     }
 }

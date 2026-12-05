@@ -7,6 +7,8 @@ import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -83,11 +85,13 @@ public class AppPickerActivity extends Activity {
 
         @Override public View getView(int position, View convertView, ViewGroup parent) {
             Row row = getItem(position);
+            boolean centered = prefs.isSearchCentered();
             if (row.isHeader()) {
                 TextView header = convertView instanceof TextView
                         ? (TextView) convertView
                         : (TextView) inflater.inflate(R.layout.item_section_header, parent, false);
                 header.setText(row.header);
+                header.setGravity(centered ? Gravity.CENTER : Gravity.START);
                 return header;
             }
 
@@ -96,12 +100,19 @@ public class AppPickerActivity extends Activity {
                     : (CheckedTextView) inflater.inflate(R.layout.item_app_row, parent, false);
             AppInfo app = row.app;
             view.setText(app.label);
-            Drawable icon = AppRepository.loadIcon(AppPickerActivity.this, app.packageName);
+            view.setGravity(centered ? Gravity.CENTER : (Gravity.CENTER_VERTICAL | Gravity.START));
+            if (setup) {
+                TypedValue checkMark = new TypedValue();
+                getTheme().resolveAttribute(android.R.attr.listChoiceIndicatorMultiple, checkMark, true);
+                view.setCheckMarkDrawable(checkMark.resourceId);
+            } else {
+                view.setCheckMarkDrawable(null);
+            }
+            Drawable icon = AppRepository.loadIconCopy(AppPickerActivity.this, app.packageName);
             int size = Ui.dp(AppPickerActivity.this, 34);
             if (icon != null) {
-                icon = icon.getConstantState() != null
-                        ? icon.getConstantState().newDrawable().mutate() : icon;
                 icon.setBounds(0, 0, size, size);
+                icon.setColorFilter(prefs.isGrayscale() ? Ui.grayFilter() : null);
             }
             view.setCompoundDrawables(icon, null, null, null);
             return view;
